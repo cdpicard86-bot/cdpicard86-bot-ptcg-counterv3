@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ptcg-gold-playmat-notimer-v1';
+const CACHE_NAME = 'ptcg-android-library-v1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.url.includes('api.tcgdex.net') || event.request.url.includes('tesseract')) {
+  if (event.request.url.includes('api.tcgdex.net')) {
     return;
   }
 
