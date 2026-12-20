@@ -55,7 +55,7 @@
     .btn-gold { background: rgba(234, 179, 8, 0.15); border: 1px solid var(--gold); color: var(--gold); }
     .btn-danger { background: var(--danger); color: #fff; border: none; }
     .btn-success { background: var(--success); color: #04070d; border: none; }
-    .btn-sm { padding: 4px 8px; font-size: 0.72rem; border-radius: 7px; }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; border-radius: 7px; }
 
     .sub-bar {
       display: flex; justify-content: space-between; align-items: center; padding: 6px 14px;
@@ -83,7 +83,7 @@
       .mat-grid { grid-template-columns: 64px 1fr; gap: 8px; }
     }
 
-    /* Colonne Récompenses (6 cartes empilées verticalement) */
+    /* Colonne Récompenses */
     .prize-column {
       background: rgba(4, 7, 13, 0.55); border: 1px solid rgba(234, 179, 8, 0.3);
       border-radius: 14px; padding: 8px 4px; display: flex; flex-direction: column;
@@ -115,7 +115,7 @@
     }
     .prize-card.taken::before, .prize-card.taken .prize-num { opacity: 0; }
 
-    /* Zone Poste Actif (Carte dorée centrale) */
+    /* Zone Poste Actif */
     .active-card {
       background: linear-gradient(180deg, #13223f 0%, #0b1324 100%);
       border: 2px solid var(--gold); border-radius: 16px; padding: 12px;
@@ -133,14 +133,14 @@
     }
     .name-input {
       background: transparent; border: none; color: #fff; font-weight: 800; font-size: 1.05rem;
-      width: 100%; outline: none;
+      width: 100%; outline: none; user-select: text;
     }
     .max-hp-row {
       display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; font-weight: 700;
     }
     .hp-input {
       width: 58px; background: var(--surface-dark); color: var(--gold); border: 1px solid var(--surface-light);
-      border-radius: 7px; padding: 3px 6px; text-align: center; font-weight: 900; font-size: 0.9rem;
+      border-radius: 7px; padding: 3px 6px; text-align: center; font-weight: 900; font-size: 0.9rem; user-select: text;
     }
 
     /* Grand afficheur central Dégâts / PV restants */
@@ -152,7 +152,7 @@
     .rem-big { font-size: 1.5rem; font-weight: 800; color: #fff; line-height: 1.1; text-align: right; }
     .rem-label { font-size: 0.7rem; color: var(--text-muted); font-weight: 600; display: block; }
 
-    /* Boutons d'ajustement dégâts (-10 +10 +50 +100 -50) */
+    /* Boutons d'ajustement dégâts */
     .dmg-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
     .btn-dmg {
       padding: 8px 2px; border: none; border-radius: 8px; font-weight: 900; font-size: 0.82rem;
@@ -183,7 +183,7 @@
       cursor: pointer; text-align: center;
     }
 
-    /* Section Banc (5 ou 8 emplacements) */
+    /* Section Banc */
     .bench-section { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
     .bench-header { display: flex; justify-content: space-between; align-items: center; }
     .bench-title { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }
@@ -201,7 +201,7 @@
     }
     .bench-name {
       background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.12);
-      color: #fff; font-weight: 800; font-size: 0.82rem; text-align: center; width: 100%; padding-bottom: 2px;
+      color: #fff; font-weight: 800; font-size: 0.82rem; text-align: center; width: 100%; padding-bottom: 2px; user-select: text;
     }
     .bench-name:focus { outline: none; border-bottom-color: var(--gold); }
     .bench-dmg-pill {
@@ -209,7 +209,7 @@
       color: #fca5a5; font-weight: 800; font-size: 0.75rem; padding: 3px; border-radius: 6px; text-align: center;
     }
 
-    /* Pied du tapis (VSTAR + Reset) */
+    /* Pied du tapis */
     .mat-footer {
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
       padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);
@@ -246,24 +246,24 @@
   <div class="top-bar">
     <div class="timer-group">
       <span id="timer-display">40:00</span>
-      <button class="btn btn-sm" id="timer-toggle-btn" onclick="toggleTimer()">▶️</button>
-      <button class="btn btn-sm" onclick="resetTimer()" title="Remettre à 40 min">↺</button>
+      <button type="button" class="btn btn-sm btn-primary" id="timer-toggle-btn" onclick="toggleTimer()">▶️</button>
+      <button type="button" class="btn btn-sm" id="timer-reset-btn" onclick="resetTimer()" title="Remettre à 40 min">↺</button>
     </div>
 
     <div class="mode-switch">
-      <button class="mode-btn active" id="btn-1p" onclick="setMode(false)">1 JOUEUR</button>
-      <button class="mode-btn" id="btn-2p" onclick="setMode(true)">2 JOUEURS</button>
+      <button type="button" class="mode-btn active" id="btn-1p" onclick="setMode(false)">1 JOUEUR</button>
+      <button type="button" class="mode-btn" id="btn-2p" onclick="setMode(true)">2 JOUEURS</button>
     </div>
 
-    <button class="btn btn-gold" onclick="flipCoin()">🪙 Lancer de pièce</button>
+    <button type="button" class="btn btn-gold" onclick="flipCoin()">🪙 Lancer de pièce</button>
   </div>
 
   <!-- Sous-barre : Veille + Sauvegarde + Annuler -->
   <div class="sub-bar">
-    <button class="btn btn-sm" id="wakelock-btn" onclick="toggleWakeLock()">🔆 Écran actif</button>
+    <button type="button" class="btn btn-sm" id="wakelock-btn" onclick="toggleWakeLock()">🔆 Écran actif</button>
     <div style="display:flex; align-items:center; gap:10px;">
       <span class="save-badge" id="save-status">✔ Sauvegardé</span>
-      <button class="btn btn-sm" onclick="undo()">↩️ Annuler</button>
+      <button type="button" class="btn btn-sm" onclick="undo()">↩️ Annuler</button>
     </div>
   </div>
 
@@ -278,7 +278,7 @@
     <div class="modal-box">
       <h3 style="text-align:center; color:var(--gold);">🔄 Retraite : Choisir le nouveau Pokémon Actif</h3>
       <div id="retreat-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-      <button class="btn btn-danger" onclick="closeRetreatModal()">Annuler</button>
+      <button type="button" class="btn btn-danger" onclick="closeRetreatModal()">Annuler</button>
     </div>
   </div>
 
@@ -288,8 +288,8 @@
       <h2>🏆 FIN DE LA PARTIE</h2>
       <p id="gameover-reason"></p>
       <div style="display:flex; gap:10px; justify-content:center;">
-        <button class="btn" onclick="undo()">↩️ Annuler dernier coup</button>
-        <button class="btn btn-danger" onclick="resetGame()">🔄 Nouvelle partie</button>
+        <button type="button" class="btn" onclick="undo()">↩️ Annuler dernier coup</button>
+        <button type="button" class="btn btn-danger" onclick="resetGame()">🔄 Nouvelle partie</button>
       </div>
     </div>
   </div>
@@ -305,8 +305,8 @@
     </div>
     <p id="scanner-status" style="color:var(--warning); font-size:0.85rem; text-align:center;">Placez la carte face à la caméra</p>
     <div style="display:flex; gap:10px;">
-      <button class="btn btn-primary" onclick="captureAndScan()">📸 Capturer</button>
-      <button class="btn btn-danger" onclick="closeScanner()">Fermer</button>
+      <button type="button" class="btn btn-primary" onclick="captureAndScan()">📸 Capturer</button>
+      <button type="button" class="btn btn-danger" onclick="closeScanner()">Fermer</button>
     </div>
     <canvas id="scanner-canvas" style="display:none;"></canvas>
   </div>
@@ -318,14 +318,14 @@
       <p id="choice-subtitle" style="font-size:0.8rem; color:var(--text-muted); text-align:center;"></p>
       <div id="card-choice-list" style="overflow-y:auto; display:flex; flex-direction:column; gap:8px; max-height:50vh; padding-right:4px;"></div>
       <div style="display:flex; gap:8px; justify-content:center; margin-top:4px;">
-        <button class="btn" onclick="rescanCurrent()">🔄 Rescanner</button>
-        <button class="btn btn-danger" onclick="closeChoiceModal()">Annuler</button>
+        <button type="button" class="btn" onclick="rescanCurrent()">🔄 Rescanner</button>
+        <button type="button" class="btn btn-danger" onclick="closeChoiceModal()">Annuler</button>
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = 'ptcg_gold_playmat_v2';
+    const STORAGE_KEY = 'ptcg_gold_playmat_v3';
     const MATCH_DURATION = 40 * 60;
 
     const STATUSES = [
@@ -364,6 +364,9 @@
         if (!parsed || !Array.isArray(parsed.players) || parsed.players.length < 2) {
           return defaultState();
         }
+        if (!parsed.timer || typeof parsed.timer.remainingSeconds !== 'number') {
+          parsed.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
+        }
         return parsed;
       } catch (e) {
         return defaultState();
@@ -375,7 +378,7 @@
     let wakeLock = null;
     let scanTarget = null;
     let cameraStream = null;
-    let tesseractLoaded = false;
+    let timerIntervalId = null;
 
     function persistToStorage() {
       try {
@@ -391,19 +394,24 @@
       persistToStorage();
     }
 
-    // --- MINUTEUR 40 MIN ---
+    // --- MINUTEUR 40 MIN (CORRIGÉ) ---
     function getRemainingSeconds() {
-      if (state.timer && state.timer.running && state.timer.endTime) {
-        const diff = Math.max(0, Math.ceil((state.timer.endTime - Date.now()) / 1000));
-        if (diff === 0) {
+      if (!state.timer) {
+        state.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
+      }
+      if (state.timer.running && state.timer.endTime) {
+        const diff = Math.max(0, Math.ceil((Number(state.timer.endTime) - Date.now()) / 1000));
+        if (diff <= 0) {
           state.timer.running = false;
           state.timer.remainingSeconds = 0;
           state.timer.endTime = null;
           persistToStorage();
+          stopTimerLoop();
+          return 0;
         }
         return diff;
       }
-      return state.timer ? state.timer.remainingSeconds : MATCH_DURATION;
+      return Math.max(0, Number(state.timer.remainingSeconds) || 0);
     }
 
     function updateTimerUI() {
@@ -415,38 +423,61 @@
       const m = Math.floor(secs / 60).toString().padStart(2, '0');
       const s = (secs % 60).toString().padStart(2, '0');
       el.textContent = secs === 0 ? '00:00' : m + ':' + s;
-      btn.textContent = state.timer && state.timer.running ? '⏸️' : '▶️';
+      btn.textContent = (state.timer && state.timer.running) ? '⏸️' : '▶️';
 
       if (secs === 0) el.style.color = 'var(--danger)';
       else if (secs <= 300) el.style.color = 'var(--warning)';
       else el.style.color = 'var(--gold)';
     }
 
+    function startTimerLoop() {
+      if (timerIntervalId) clearInterval(timerIntervalId);
+      timerIntervalId = setInterval(updateTimerUI, 250);
+    }
+
+    function stopTimerLoop() {
+      if (timerIntervalId) {
+        clearInterval(timerIntervalId);
+        timerIntervalId = null;
+      }
+    }
+
     function toggleTimer() {
+      if (!state.timer) {
+        state.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
+      }
       if (state.timer.running) {
         state.timer.remainingSeconds = getRemainingSeconds();
         state.timer.running = false;
         state.timer.endTime = null;
+        stopTimerLoop();
       } else {
-        const base = state.timer.remainingSeconds > 0 ? state.timer.remainingSeconds : MATCH_DURATION;
+        const currentSecs = getRemainingSeconds();
+        const base = currentSecs > 0 ? currentSecs : MATCH_DURATION;
+        state.timer.remainingSeconds = base;
         state.timer.endTime = Date.now() + base * 1000;
         state.timer.running = true;
+        startTimerLoop();
       }
       persistToStorage();
       updateTimerUI();
     }
 
     function resetTimer() {
+      stopTimerLoop();
       state.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
       persistToStorage();
       updateTimerUI();
     }
 
-    setInterval(updateTimerUI, 500);
+    if (state.timer && state.timer.running) {
+      startTimerLoop();
+    }
 
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
         updateTimerUI();
+        if (state.timer && state.timer.running) startTimerLoop();
         render();
       } else {
         persistToStorage();
@@ -474,7 +505,7 @@
       }
     }
 
-    // --- CHARGEMENT DYNAMIQUE TESSERACT (uniquement au clic sur Scanner) ---
+    // --- CHARGEMENT DYNAMIQUE TESSERACT ---
     function loadTesseractScript() {
       return new Promise(function(resolve, reject) {
         if (window.Tesseract) {
@@ -483,7 +514,7 @@
         }
         const script = document.createElement('script');
         script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-        script.onload = function() { tesseractLoaded = true; resolve(); };
+        script.onload = function() { resolve(); };
         script.onerror = function() { reject(new Error('Impossible de charger le moteur OCR')); };
         document.head.appendChild(script);
       });
@@ -613,7 +644,7 @@
         const imgTag = c.image
           ? '<img src="' + c.image + '" alt="" style="width:36px; height:50px; object-fit:cover; border-radius:4px;">'
           : '<span style="font-size:1.4rem;">🃏</span>';
-        return '<button class="btn" style="display:flex; align-items:center; justify-content:space-between; text-align:left; padding:10px; background:var(--surface-dark); border:1px solid var(--surface-light);" onclick="selectCardVersion('' + safeName + '', ' + c.hp + ')">' +
+        return '<button type="button" class="btn" style="display:flex; align-items:center; justify-content:space-between; text-align:left; padding:10px; background:var(--surface-dark); border:1px solid var(--surface-light);" onclick="selectCardVersion('' + safeName + '', ' + c.hp + ')">' +
           '<div style="display:flex; align-items:center; gap:10px;">' + imgTag +
           '<div><div style="font-weight:800; font-size:0.95rem; color:var(--text);">' + c.name + '</div>' +
           '<div style="font-size:0.75rem; color:var(--text-muted);">' + c.set + '</div></div></div>' +
@@ -727,7 +758,7 @@
       listEl.innerHTML = occupiedBench.map(function(b) {
         const label = b.name || ('Banc #' + (b.idx + 1));
         const rem = Math.max(0, b.maxHp - b.dmg);
-        return '<button class="btn" style="justify-content:space-between; padding:12px;" onclick="swapWithActive(' + pIdx + ', ' + b.idx + '); closeRetreatModal();">' +
+        return '<button type="button" class="btn" style="justify-content:space-between; padding:12px;" onclick="swapWithActive(' + pIdx + ', ' + b.idx + '); closeRetreatModal();">' +
           '<span><strong>' + label + '</strong></span>' +
           '<span style="color:var(--danger);">' + b.dmg + ' dégâts (' + rem + ' PV)</span></button>';
       }).join('');
@@ -845,19 +876,19 @@
         const safeBenchName = (b.name || '').replace(/"/g, '&quot;');
         return '<div class="bench-slot ' + (bKo ? 'is-ko' : '') + '">' +
           '<div style="display:flex; justify-content:space-between; align-items:center; gap:2px;">' +
-            '<button class="btn btn-sm" style="padding:2px 5px;" onclick="swapWithActive(' + pIdx + ', ' + i + ')" title="Monter en Actif">⇅</button>' +
+            '<button type="button" class="btn btn-sm" style="padding:2px 5px;" onclick="swapWithActive(' + pIdx + ', ' + i + ')" title="Monter en Actif">⇅</button>' +
             '<input type="text" class="bench-name" placeholder="Banc #' + (i + 1) + '" value="' + safeBenchName + '" onchange="updateName(' + pIdx + ', 'bench', ' + i + ', this.value)">' +
-            '<button class="btn btn-sm" style="padding:2px 5px;" onclick="toggleBenchSlot(' + pIdx + ', ' + i + ')" title="Vider">✕</button>' +
+            '<button type="button" class="btn btn-sm" style="padding:2px 5px;" onclick="toggleBenchSlot(' + pIdx + ', ' + i + ')" title="Vider">✕</button>' +
           '</div>' +
           '<div style="display:flex; justify-content:center; align-items:center; gap:4px; font-size:0.75rem; color:var(--text-muted);">' +
             '<input type="number" inputmode="numeric" step="10" class="hp-input" style="width:44px; font-size:0.75rem;" value="' + b.maxHp + '" onchange="updateMaxHp(' + pIdx + ', 'bench', ' + i + ', this.value)" onfocus="this.select()"> PV' +
           '</div>' +
           '<div class="bench-dmg-pill">' + (bKo ? '💥 K.O. !' : b.dmg + ' dégâts') + '</div>' +
           '<div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">' +
-            '<button class="btn-dmg btn-plus" style="padding:5px;" onclick="updateDmg(' + pIdx + ', 'bench', ' + i + ', 10)">+10</button>' +
-            '<button class="btn-dmg btn-minus" style="padding:5px;" onclick="updateDmg(' + pIdx + ', 'bench', ' + i + ', -10)">-10</button>' +
+            '<button type="button" class="btn-dmg btn-plus" style="padding:5px;" onclick="updateDmg(' + pIdx + ', 'bench', ' + i + ', 10)">+10</button>' +
+            '<button type="button" class="btn-dmg btn-minus" style="padding:5px;" onclick="updateDmg(' + pIdx + ', 'bench', ' + i + ', -10)">-10</button>' +
           '</div>' +
-          '<button class="scan-link" style="padding:4px; font-size:0.7rem;" onclick="openScanner(' + pIdx + ', 'bench', ' + i + ')">Scanner 📷</button>' +
+          '<button type="button" class="scan-link" style="padding:4px; font-size:0.7rem;" onclick="openScanner(' + pIdx + ', 'bench', ' + i + ')">Scanner 📷</button>' +
         '</div>';
       }).join('');
 
@@ -884,30 +915,30 @@
               '<div class="rem-big">' + activeRem + '<span class="rem-label">PV restants</span></div>' +
             '</div>' +
             '<div class="dmg-row">' +
-              '<button class="btn-dmg btn-minus" onclick="updateDmg(' + pIdx + ', 'active', 0, -10)">-10</button>' +
-              '<button class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 10)">+10</button>' +
-              '<button class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 50)">+50</button>' +
-              '<button class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 100)">+100</button>' +
-              '<button class="btn-dmg btn-minus" onclick="updateDmg(' + pIdx + ', 'active', 0, -50)">-50</button>' +
+              '<button type="button" class="btn-dmg btn-minus" onclick="updateDmg(' + pIdx + ', 'active', 0, -10)">-10</button>' +
+              '<button type="button" class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 10)">+10</button>' +
+              '<button type="button" class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 50)">+50</button>' +
+              '<button type="button" class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 100)">+100</button>' +
+              '<button type="button" class="btn-dmg btn-minus" onclick="updateDmg(' + pIdx + ', 'active', 0, -50)">-50</button>' +
             '</div>' +
             '<div class="statuses">' + statusesHtml + '</div>' +
             '<div class="active-actions">' +
-              '<button class="btn ' + (activeKo ? 'btn-danger' : '') + '" onclick="clearKoCard(' + pIdx + ', 'active', 0)">' + (activeKo ? '💥 Valider K.O.' : 'K.O.') + '</button>' +
-              '<button class="btn" onclick="openRetreatModal(' + pIdx + ')">Retraite</button>' +
+              '<button type="button" class="btn ' + (activeKo ? 'btn-danger' : '') + '" onclick="clearKoCard(' + pIdx + ', 'active', 0)">' + (activeKo ? '💥 Valider K.O.' : 'K.O.') + '</button>' +
+              '<button type="button" class="btn" onclick="openRetreatModal(' + pIdx + ')">Retraite</button>' +
             '</div>' +
-            '<button class="scan-link" onclick="openScanner(' + pIdx + ', 'active', 0)">Scanner la carte 📷</button>' +
+            '<button type="button" class="scan-link" onclick="openScanner(' + pIdx + ', 'active', 0)">Scanner la carte 📷</button>' +
           '</div>' +
         '</div>' +
         '<div class="bench-section">' +
           '<div class="bench-header">' +
             '<span class="bench-title">BANC (' + occupiedCount + '/' + p.benchSize + ')</span>' +
-            '<button class="btn btn-sm" onclick="toggleBenchSize(' + pIdx + ')">' + (p.benchSize === 5 ? '+ Ajouter Stade (Banc à 8)' : 'Réduire Banc à 5') + '</button>' +
+            '<button type="button" class="btn btn-sm" onclick="toggleBenchSize(' + pIdx + ')">' + (p.benchSize === 5 ? '+ Ajouter Stade (Banc à 8)' : 'Réduire Banc à 5') + '</button>' +
           '</div>' +
           '<div class="bench-grid">' + benchHtml + '</div>' +
         '</div>' +
         '<div class="mat-footer">' +
-          '<button class="btn btn-sm ' + (p.vstarUsed ? 'btn-danger' : 'btn-gold') + '" onclick="toggleVstar(' + pIdx + ')">' + (p.vstarUsed ? '✖ VSTAR Utilisé' : '✨ Pouvoir VSTAR Dispo') + '</button>' +
-          '<button class="btn btn-sm btn-danger" onclick="resetGame()">Réinitialiser la partie</button>' +
+          '<button type="button" class="btn btn-sm ' + (p.vstarUsed ? 'btn-danger' : 'btn-gold') + '" onclick="toggleVstar(' + pIdx + ')">' + (p.vstarUsed ? '✖ VSTAR Utilisé' : '✨ Pouvoir VSTAR Dispo') + '</button>' +
+          '<button type="button" class="btn btn-sm btn-danger" onclick="resetGame()">Réinitialiser la partie</button>' +
         '</div>' +
       '</div>';
     }
