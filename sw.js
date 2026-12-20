@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ptcg-gold-playmat-v4';
+const CACHE_NAME = 'ptcg-gold-playmat-notimer-v1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

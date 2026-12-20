@@ -33,14 +33,11 @@
       padding: 10px 14px; background: #04070d; border-bottom: 1px solid var(--surface-light);
       flex-wrap: wrap; position: sticky; top: 0; z-index: 50;
     }
-    .timer-group { display: flex; align-items: center; gap: 8px; }
-    #timer-display { font-family: monospace; font-size: 1.45rem; font-weight: 900; color: var(--gold); letter-spacing: 1px; }
-
     .mode-switch {
       display: flex; background: var(--surface); border-radius: 10px; padding: 3px; border: 1px solid var(--surface-light);
     }
     .mode-btn {
-      padding: 5px 10px; border: none; border-radius: 7px; font-size: 0.75rem; font-weight: 800;
+      padding: 6px 12px; border: none; border-radius: 7px; font-size: 0.78rem; font-weight: 800;
       background: transparent; color: var(--text-muted); cursor: pointer; transition: 0.15s;
     }
     .mode-btn.active { background: var(--accent); color: #04070d; }
@@ -242,14 +239,8 @@
 </head>
 <body>
 
-  <!-- Barre supérieure : Minuteur + Sélecteur 1J/2J + Pièce -->
+  <!-- Barre supérieure : Sélecteur 1J/2J + Pièce -->
   <div class="top-bar">
-    <div class="timer-group">
-      <span id="timer-display">40:00</span>
-      <button type="button" class="btn btn-sm btn-primary" id="timer-toggle-btn" onclick="toggleTimer()">▶️</button>
-      <button type="button" class="btn btn-sm" id="timer-reset-btn" onclick="resetTimer()" title="Remettre à 40 min">↺</button>
-    </div>
-
     <div class="mode-switch">
       <button type="button" class="mode-btn active" id="btn-1p" onclick="setMode(false)">1 JOUEUR</button>
       <button type="button" class="mode-btn" id="btn-2p" onclick="setMode(true)">2 JOUEURS</button>
@@ -325,8 +316,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'ptcg_gold_playmat_v3';
-    const MATCH_DURATION = 40 * 60;
+    const STORAGE_KEY = 'ptcg_gold_playmat_notimer_v1';
 
     const STATUSES = [
       { id: 'poison', label: '☠️ Empoisonné', cls: 'st-poison' },
@@ -351,7 +341,6 @@
     function defaultState() {
       return {
         twoPlayers: false,
-        timer: { running: false, endTime: null, remainingSeconds: MATCH_DURATION },
         players: [createPlayerState(), createPlayerState()]
       };
     }
@@ -364,9 +353,6 @@
         if (!parsed || !Array.isArray(parsed.players) || parsed.players.length < 2) {
           return defaultState();
         }
-        if (!parsed.timer || typeof parsed.timer.remainingSeconds !== 'number') {
-          parsed.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
-        }
         return parsed;
       } catch (e) {
         return defaultState();
@@ -378,7 +364,6 @@
     let wakeLock = null;
     let scanTarget = null;
     let cameraStream = null;
-    let timerIntervalId = null;
 
     function persistToStorage() {
       try {
@@ -394,90 +379,8 @@
       persistToStorage();
     }
 
-    // --- MINUTEUR 40 MIN (CORRIGÉ) ---
-    function getRemainingSeconds() {
-      if (!state.timer) {
-        state.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
-      }
-      if (state.timer.running && state.timer.endTime) {
-        const diff = Math.max(0, Math.ceil((Number(state.timer.endTime) - Date.now()) / 1000));
-        if (diff <= 0) {
-          state.timer.running = false;
-          state.timer.remainingSeconds = 0;
-          state.timer.endTime = null;
-          persistToStorage();
-          stopTimerLoop();
-          return 0;
-        }
-        return diff;
-      }
-      return Math.max(0, Number(state.timer.remainingSeconds) || 0);
-    }
-
-    function updateTimerUI() {
-      const el = document.getElementById('timer-display');
-      const btn = document.getElementById('timer-toggle-btn');
-      if (!el || !btn) return;
-
-      const secs = getRemainingSeconds();
-      const m = Math.floor(secs / 60).toString().padStart(2, '0');
-      const s = (secs % 60).toString().padStart(2, '0');
-      el.textContent = secs === 0 ? '00:00' : m + ':' + s;
-      btn.textContent = (state.timer && state.timer.running) ? '⏸️' : '▶️';
-
-      if (secs === 0) el.style.color = 'var(--danger)';
-      else if (secs <= 300) el.style.color = 'var(--warning)';
-      else el.style.color = 'var(--gold)';
-    }
-
-    function startTimerLoop() {
-      if (timerIntervalId) clearInterval(timerIntervalId);
-      timerIntervalId = setInterval(updateTimerUI, 250);
-    }
-
-    function stopTimerLoop() {
-      if (timerIntervalId) {
-        clearInterval(timerIntervalId);
-        timerIntervalId = null;
-      }
-    }
-
-    function toggleTimer() {
-      if (!state.timer) {
-        state.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
-      }
-      if (state.timer.running) {
-        state.timer.remainingSeconds = getRemainingSeconds();
-        state.timer.running = false;
-        state.timer.endTime = null;
-        stopTimerLoop();
-      } else {
-        const currentSecs = getRemainingSeconds();
-        const base = currentSecs > 0 ? currentSecs : MATCH_DURATION;
-        state.timer.remainingSeconds = base;
-        state.timer.endTime = Date.now() + base * 1000;
-        state.timer.running = true;
-        startTimerLoop();
-      }
-      persistToStorage();
-      updateTimerUI();
-    }
-
-    function resetTimer() {
-      stopTimerLoop();
-      state.timer = { running: false, endTime: null, remainingSeconds: MATCH_DURATION };
-      persistToStorage();
-      updateTimerUI();
-    }
-
-    if (state.timer && state.timer.running) {
-      startTimerLoop();
-    }
-
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
-        updateTimerUI();
-        if (state.timer && state.timer.running) startTimerLoop();
         render();
       } else {
         persistToStorage();
@@ -682,9 +585,7 @@
     // --- ACTIONS DU TERRAIN ---
     function undo() {
       if (!history.length) return;
-      const currentTimer = state.timer;
       state = JSON.parse(history.pop());
-      state.timer = currentTimer;
       persistToStorage();
       render();
     }
@@ -693,7 +594,6 @@
       if (!confirm('Réinitialiser toute la partie ?')) return;
       saveState();
       state.players = [createPlayerState(), createPlayerState()];
-      resetTimer();
       render();
     }
 
@@ -966,8 +866,6 @@
           ? renderPlaymat(1, true) + renderPlaymat(0, false)
           : renderPlaymat(0, false);
       }
-
-      updateTimerUI();
     }
 
     if (document.readyState === 'loading') {
