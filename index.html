@@ -8,7 +8,6 @@
   <meta name="theme-color" content="#070b14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
       --bg: #060a12;
@@ -274,7 +273,7 @@
   <!-- Toast pièce -->
   <div id="coin-toast" class="coin-toast">FACE !</div>
 
-  <!-- Modale Retraite (Choisir quel Pokémon du Banc monte en Actif) -->
+  <!-- Modale Retraite -->
   <div id="retreat-modal" class="modal-overlay">
     <div class="modal-box">
       <h3 style="text-align:center; color:var(--gold);">🔄 Retraite : Choisir le nouveau Pokémon Actif</h3>
@@ -326,7 +325,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'ptcg_gold_playmat_v1';
+    const STORAGE_KEY = 'ptcg_gold_playmat_v2';
     const MATCH_DURATION = 40 * 60;
 
     const STATUSES = [
@@ -337,33 +336,46 @@
       { id: 'paralyzed', label: '⚡ Paralysé', cls: 'st-paralyzed' }
     ];
 
-    const createPlayerState = () => ({
-      prizes: 6,
-      benchSize: 5,
-      vstarUsed: false,
-      active: { name: '', dmg: 0, maxHp: 220, statuses: [] },
-      bench: Array.from({ length: 8 }, (_, i) => ({ occupied: i === 0, name: '', dmg: 0, maxHp: 120 }))
-    });
+    function createPlayerState() {
+      return {
+        prizes: 6,
+        benchSize: 5,
+        vstarUsed: false,
+        active: { name: '', dmg: 0, maxHp: 220, statuses: [] },
+        bench: Array.from({ length: 8 }, function(_, i) {
+          return { occupied: i === 0, name: '', dmg: 0, maxHp: 120 };
+        })
+      };
+    }
 
-    const defaultState = () => ({
-      twoPlayers: false,
-      timer: { running: false, endTime: null, remainingSeconds: MATCH_DURATION },
-      players: [createPlayerState(), createPlayerState()]
-    });
+    function defaultState() {
+      return {
+        twoPlayers: false,
+        timer: { running: false, endTime: null, remainingSeconds: MATCH_DURATION },
+        players: [createPlayerState(), createPlayerState()]
+      };
+    }
 
-    let state = (() => {
+    function loadSavedState() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        return saved ? JSON.parse(saved) : defaultState();
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.players) || parsed.players.length < 2) {
+          return defaultState();
+        }
+        return parsed;
       } catch (e) {
         return defaultState();
       }
-    })();
+    }
 
+    let state = loadSavedState();
     let history = [];
     let wakeLock = null;
     let scanTarget = null;
     let cameraStream = null;
+    let tesseractLoaded = false;
 
     function persistToStorage() {
       try {
@@ -381,7 +393,7 @@
 
     // --- MINUTEUR 40 MIN ---
     function getRemainingSeconds() {
-      if (state.timer.running && state.timer.endTime) {
+      if (state.timer && state.timer.running && state.timer.endTime) {
         const diff = Math.max(0, Math.ceil((state.timer.endTime - Date.now()) / 1000));
         if (diff === 0) {
           state.timer.running = false;
@@ -391,19 +403,19 @@
         }
         return diff;
       }
-      return state.timer.remainingSeconds;
+      return state.timer ? state.timer.remainingSeconds : MATCH_DURATION;
     }
 
     function updateTimerUI() {
       const el = document.getElementById('timer-display');
       const btn = document.getElementById('timer-toggle-btn');
-      if (!el) return;
+      if (!el || !btn) return;
 
       const secs = getRemainingSeconds();
       const m = Math.floor(secs / 60).toString().padStart(2, '0');
       const s = (secs % 60).toString().padStart(2, '0');
-      el.textContent = secs === 0 ? '00:00' : `${m}:${s}`;
-      btn.textContent = state.timer.running ? '⏸️' : '▶️';
+      el.textContent = secs === 0 ? '00:00' : m + ':' + s;
+      btn.textContent = state.timer && state.timer.running ? '⏸️' : '▶️';
 
       if (secs === 0) el.style.color = 'var(--danger)';
       else if (secs <= 300) el.style.color = 'var(--warning)';
@@ -432,7 +444,7 @@
 
     setInterval(updateTimerUI, 500);
 
-    document.addEventListener('visibilitychange', () => {
+    document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
         updateTimerUI();
         render();
@@ -448,7 +460,7 @@
         if (!wakeLock && 'wakeLock' in navigator) {
           wakeLock = await navigator.wakeLock.request('screen');
           btn.classList.add('btn-success');
-          wakeLock.addEventListener('release', () => {
+          wakeLock.addEventListener('release', function() {
             wakeLock = null;
             btn.classList.remove('btn-success');
           });
@@ -462,9 +474,24 @@
       }
     }
 
+    // --- CHARGEMENT DYNAMIQUE TESSERACT (uniquement au clic sur Scanner) ---
+    function loadTesseractScript() {
+      return new Promise(function(resolve, reject) {
+        if (window.Tesseract) {
+          resolve();
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.onload = function() { tesseractLoaded = true; resolve(); };
+        script.onerror = function() { reject(new Error('Impossible de charger le moteur OCR')); };
+        document.head.appendChild(script);
+      });
+    }
+
     // --- SCANNER CAMÉRA + OCR + TCGDEX ---
     async function openScanner(pIdx, zone, bIdx) {
-      scanTarget = { pIdx, zone, bIdx };
+      scanTarget = { pIdx: pIdx, zone: zone, bIdx: bIdx };
       const modal = document.getElementById('scanner-modal');
       const video = document.getElementById('scanner-video');
       const status = document.getElementById('scanner-status');
@@ -485,7 +512,7 @@
 
     function closeScanner() {
       if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream.getTracks().forEach(function(track) { track.stop(); });
         cameraStream = null;
       }
       document.getElementById('scanner-modal').style.display = 'none';
@@ -503,10 +530,12 @@
       const ctx = canvas.getContext('2d');
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
 
-      status.textContent = '⏳ Lecture OCR de la carte...';
+      status.textContent = '⏳ Chargement et lecture OCR de la carte...';
 
       try {
-        const { data: { text } } = await Tesseract.recognize(canvas, 'fra');
+        await loadTesseractScript();
+        const result = await window.Tesseract.recognize(canvas, 'fra');
+        const text = result.data.text || '';
 
         const hpMatch = text.match(/(?:PV\s*)?([3-9]0|[1-3]\d0)\s*(?:PV)?/i);
         const ocrHp = hpMatch ? parseInt(hpMatch[1], 10) : null;
@@ -514,8 +543,8 @@
         const cleanedLines = text
           .split('
 ')
-          .map(l => l.replace(/[^a-zA-ZÀ-ÿ0-9\s\-']/g, '').trim())
-          .filter(l => l.length >= 3 && !/^(BASE|NIVEAU|STAGE|ÉVOLUTION|PV)/i.test(l));
+          .map(function(l) { return l.replace(/[^a-zA-ZÀ-ÿ0-9\s\-']/g, '').trim(); })
+          .filter(function(l) { return l.length >= 3 && !/^(BASE|NIVEAU|STAGE|ÉVOLUTION|PV)/i.test(l); });
 
         const ocrName = cleanedLines[0] || 'Pokémon scanné';
         const candidates = [];
@@ -525,34 +554,42 @@
         }
 
         if (ocrName && navigator.onLine) {
-          status.textContent = `🔍 Recherche des versions de "${ocrName}"...`;
+          status.textContent = '🔍 Recherche des versions de "' + ocrName + '"...';
           const baseQuery = ocrName.split(' ')[0];
-          const res = await fetch(`https://api.tcgdex.net/v2/fr/cards?name=${encodeURIComponent(baseQuery)}`);
+          const res = await fetch('https://api.tcgdex.net/v2/fr/cards?name=' + encodeURIComponent(baseQuery));
           const list = await res.json();
 
           if (Array.isArray(list) && list.length > 0) {
             const topMatches = list.slice(0, 8);
             const details = await Promise.all(
-              topMatches.map(c => fetch(`https://api.tcgdex.net/v2/fr/cards/${c.id}`).then(r => r.json()).catch(() => null))
+              topMatches.map(function(c) {
+                return fetch('https://api.tcgdex.net/v2/fr/cards/' + c.id)
+                  .then(function(r) { return r.json(); })
+                  .catch(function() { return null; });
+              })
             );
 
-            details.forEach(card => {
+            details.forEach(function(card) {
               if (card && card.name && card.hp) {
-                const setName = card.set?.name || '';
-                const exists = candidates.some(x => x.name === card.name && x.hp === card.hp && x.set === setName);
+                const setName = (card.set && card.set.name) ? card.set.name : '';
+                const exists = candidates.some(function(x) {
+                  return x.name === card.name && x.hp === card.hp && x.set === setName;
+                });
                 if (!exists) {
                   candidates.push({
                     name: card.name,
                     hp: card.hp,
                     set: setName,
-                    image: card.image ? `${card.image}/low.webp` : null
+                    image: card.image ? card.image + '/low.webp' : null
                   });
                 }
               }
             });
 
             if (ocrHp) {
-              candidates.sort((a, b) => (b.hp === ocrHp ? 1 : 0) - (a.hp === ocrHp ? 1 : 0));
+              candidates.sort(function(a, b) {
+                return (b.hp === ocrHp ? 1 : 0) - (a.hp === ocrHp ? 1 : 0);
+              });
             }
           }
         }
@@ -560,7 +597,7 @@
         closeScanner();
         showCardChoices(candidates, ocrName, ocrHp);
       } catch (err) {
-        status.textContent = 'Erreur de lecture. Réessayez avec plus de lumière.';
+        status.textContent = 'Erreur de lecture OCR. Vérifiez votre connexion ou saisissez le nom manuellement.';
       }
     }
 
@@ -569,24 +606,19 @@
       const subtitle = document.getElementById('choice-subtitle');
       const listEl = document.getElementById('card-choice-list');
 
-      subtitle.textContent = `Détecté : "${ocrName}" ${ocrHp ? `(${ocrHp} PV)` : ''}`;
+      subtitle.textContent = 'Détecté : "' + ocrName + '" ' + (ocrHp ? '(' + ocrHp + ' PV)' : '');
 
-      listEl.innerHTML = candidates.map((c) => `
-        <button 
-          class="btn" 
-          style="display:flex; align-items:center; justify-content:space-between; text-align:left; padding:10px; background:var(--surface-dark); border:1px solid var(--surface-light);"
-          onclick="selectCardVersion('${c.name.replace(/'/g, "\'")}', ${c.hp})"
-        >
-          <div style="display:flex; align-items:center; gap:10px;">
-            ${c.image ? `<img src="${c.image}" alt="" style="width:36px; height:50px; object-fit:cover; border-radius:4px;">` : '<span style="font-size:1.4rem;">🃏</span>'}
-            <div>
-              <div style="font-weight:800; font-size:0.95rem; color:var(--text);">${c.name}</div>
-              <div style="font-size:0.75rem; color:var(--text-muted);">${c.set}</div>
-            </div>
-          </div>
-          <span style="font-weight:900; color:var(--success); font-size:0.95rem; white-space:nowrap;">${c.hp} PV</span>
-        </button>
-      `).join('');
+      listEl.innerHTML = candidates.map(function(c) {
+        const safeName = c.name.replace(/'/g, "\'");
+        const imgTag = c.image
+          ? '<img src="' + c.image + '" alt="" style="width:36px; height:50px; object-fit:cover; border-radius:4px;">'
+          : '<span style="font-size:1.4rem;">🃏</span>';
+        return '<button class="btn" style="display:flex; align-items:center; justify-content:space-between; text-align:left; padding:10px; background:var(--surface-dark); border:1px solid var(--surface-light);" onclick="selectCardVersion('' + safeName + '', ' + c.hp + ')">' +
+          '<div style="display:flex; align-items:center; gap:10px;">' + imgTag +
+          '<div><div style="font-weight:800; font-size:0.95rem; color:var(--text);">' + c.name + '</div>' +
+          '<div style="font-size:0.75rem; color:var(--text-muted);">' + c.set + '</div></div></div>' +
+          '<span style="font-weight:900; color:var(--success); font-size:0.95rem; white-space:nowrap;">' + c.hp + ' PV</span></button>';
+      }).join('');
 
       modal.style.display = 'flex';
     }
@@ -594,7 +626,9 @@
     function selectCardVersion(name, hp) {
       if (scanTarget) {
         saveState();
-        const { pIdx, zone, bIdx } = scanTarget;
+        const pIdx = scanTarget.pIdx;
+        const zone = scanTarget.zone;
+        const bIdx = scanTarget.bIdx;
         const target = zone === 'active' ? state.players[pIdx].active : state.players[pIdx].bench[bIdx];
         if (zone === 'bench') target.occupied = true;
         target.name = name;
@@ -642,7 +676,7 @@
       const toast = document.getElementById('coin-toast');
       toast.textContent = Math.random() < 0.5 ? '🪙 FACE !' : '🪙 PILE !';
       toast.style.display = 'block';
-      setTimeout(() => toast.style.display = 'none', 1200);
+      setTimeout(function() { toast.style.display = 'none'; }, 1200);
     }
 
     function updateName(pIdx, zone, bIdx, val) {
@@ -662,7 +696,7 @@
     function updateMaxHp(pIdx, zone, bIdx, val) {
       saveState();
       const target = zone === 'active' ? state.players[pIdx].active : state.players[pIdx].bench[bIdx];
-      target.maxHp = Math.max(10, parseInt(val) || 100);
+      target.maxHp = Math.max(10, parseInt(val, 10) || 100);
       render();
     }
 
@@ -681,8 +715,8 @@
       const p = state.players[pIdx];
       const occupiedBench = p.bench
         .slice(0, p.benchSize)
-        .map((b, idx) => ({ ...b, idx }))
-        .filter(b => b.occupied);
+        .map(function(b, idx) { return Object.assign({}, b, { idx: idx }); })
+        .filter(function(b) { return b.occupied; });
 
       if (occupiedBench.length === 0) {
         alert('Aucun Pokémon disponible sur le Banc pour effectuer une retraite !');
@@ -690,12 +724,13 @@
       }
 
       const listEl = document.getElementById('retreat-list');
-      listEl.innerHTML = occupiedBench.map(b => `
-        <button class="btn" style="justify-content:space-between; padding:12px;" onclick="swapWithActive(${pIdx}, ${b.idx}); closeRetreatModal();">
-          <span><strong>${b.name || 'Banc #' + (b.idx + 1)}</strong></span>
-          <span style="color:var(--danger);">${b.dmg} dégâts (${Math.max(0, b.maxHp - b.dmg)} PV)</span>
-        </button>
-      `).join('');
+      listEl.innerHTML = occupiedBench.map(function(b) {
+        const label = b.name || ('Banc #' + (b.idx + 1));
+        const rem = Math.max(0, b.maxHp - b.dmg);
+        return '<button class="btn" style="justify-content:space-between; padding:12px;" onclick="swapWithActive(' + pIdx + ', ' + b.idx + '); closeRetreatModal();">' +
+          '<span><strong>' + label + '</strong></span>' +
+          '<span style="color:var(--danger);">' + b.dmg + ' dégâts (' + rem + ' PV)</span></button>';
+      }).join('');
 
       document.getElementById('retreat-modal').style.display = 'flex';
     }
@@ -769,15 +804,15 @@
         const opponent = state.players[opponentIdx];
 
         const activeRem = player.active.maxHp - player.active.dmg;
-        const hasBench = player.bench.slice(0, player.benchSize).some(b => b.occupied);
+        const hasBench = player.bench.slice(0, player.benchSize).some(function(b) { return b.occupied; });
         const lostByBenchOut = activeRem <= 0 && !hasBench;
         const lostByOpponentPrizes = state.twoPlayers ? opponent.prizes <= 0 : false;
 
         if (lostByBenchOut || lostByOpponentPrizes) {
           return {
             reason: lostByBenchOut
-              ? `Joueur ${pIdx + 1} a perdu : Pokémon Actif K.O. et plus aucun Pokémon sur le Banc !`
-              : `Joueur ${pIdx + 1} a perdu : Joueur ${opponentIdx + 1} a récupéré toutes ses cartes Récompense !`
+              ? 'Joueur ' + (pIdx + 1) + ' a perdu : Pokémon Actif K.O. et plus aucun Pokémon sur le Banc !'
+              : 'Joueur ' + (pIdx + 1) + ' a perdu : Joueur ' + (opponentIdx + 1) + ' a récupéré toutes ses cartes Récompense !'
           };
         }
       }
@@ -788,143 +823,110 @@
       const p = state.players[pIdx];
       const activeKo = p.active.dmg >= p.active.maxHp;
       const activeRem = Math.max(0, p.active.maxHp - p.active.dmg);
-      const occupiedCount = p.bench.slice(0, p.benchSize).filter(b => b.occupied).length;
+      const occupiedCount = p.bench.slice(0, p.benchSize).filter(function(b) { return b.occupied; }).length;
 
-      // 6 Cartes Récompense empilées
-      const prizesHtml = [1, 2, 3, 4, 5, 6].map(n => `
-        <div class="prize-card ${n > p.prizes ? 'taken' : ''}" onclick="togglePrize(${pIdx}, ${n})">
-          <div class="prize-num">${n}</div>
-        </div>
-      `).join('');
-
-      // États Spéciaux
-      const statusesHtml = STATUSES.map(s =>
-        `<span class="status-pill ${s.cls} ${p.active.statuses.includes(s.id) ? 'active' : ''}" onclick="toggleStatus(${pIdx}, '${s.id}')">${s.label}</span>`
-      ).join('');
-
-      // Cartes de Banc
-      const benchHtml = p.bench.slice(0, p.benchSize).map((b, i) => {
-        if (!b.occupied) {
-          return `
-            <div class="bench-slot empty" onclick="toggleBenchSlot(${pIdx}, ${i})">
-              <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">Emplacement<br>vide</span>
-              <span style="font-size:1.3rem; color:var(--accent); font-weight:900;">+</span>
-            </div>
-          `;
-        }
-        const bKo = b.dmg >= b.maxHp;
-        return `
-          <div class="bench-slot ${bKo ? 'is-ko' : ''}">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:2px;">
-              <button class="btn btn-sm" style="padding:2px 5px;" onclick="swapWithActive(${pIdx}, ${i})" title="Monter en Actif">⇅</button>
-              <input type="text" class="bench-name" placeholder="Banc #${i + 1}" value="${b.name || ''}" onchange="updateName(${pIdx}, 'bench', ${i}, this.value)">
-              <button class="btn btn-sm" style="padding:2px 5px;" onclick="toggleBenchSlot(${pIdx}, ${i})" title="Vider">✕</button>
-            </div>
-
-            <div style="display:flex; justify-content:center; align-items:center; gap:4px; font-size:0.75rem; color:var(--text-muted);">
-              <input type="number" inputmode="numeric" step="10" class="hp-input" style="width:44px; font-size:0.75rem;" value="${b.maxHp}" onchange="updateMaxHp(${pIdx}, 'bench', ${i}, this.value)" onfocus="this.select()"> PV
-            </div>
-
-            <div class="bench-dmg-pill">${bKo ? '💥 K.O. !' : `${b.dmg} dégâts`}</div>
-
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
-              <button class="btn-dmg btn-plus" style="padding:5px;" onclick="updateDmg(${pIdx}, 'bench', ${i}, 10)">+10</button>
-              <button class="btn-dmg btn-minus" style="padding:5px;" onclick="updateDmg(${pIdx}, 'bench', ${i}, -10)">-10</button>
-            </div>
-
-            <button class="scan-link" style="padding:4px; font-size:0.7rem;" onclick="openScanner(${pIdx}, 'bench', ${i})">Scanner 📷</button>
-          </div>
-        `;
+      const prizesHtml = [1, 2, 3, 4, 5, 6].map(function(n) {
+        return '<div class="prize-card ' + (n > p.prizes ? 'taken' : '') + '" onclick="togglePrize(' + pIdx + ', ' + n + ')">' +
+          '<div class="prize-num">' + n + '</div></div>';
       }).join('');
 
-      return `
-        <div class="playmat ${flipped ? 'flipped' : ''}">
-          <div class="mat-grid">
-            <!-- Colonne gauche : Récompenses -->
-            <div class="prize-column">
-              <div class="prize-title">Récompenses<br>(${p.prizes})</div>
-              <div class="prize-stack">${prizesHtml}</div>
-            </div>
+      const statusesHtml = STATUSES.map(function(s) {
+        const isActive = p.active.statuses.indexOf(s.id) > -1;
+        return '<span class="status-pill ' + s.cls + ' ' + (isActive ? 'active' : '') + '" onclick="toggleStatus(' + pIdx + ', '' + s.id + '')">' + s.label + '</span>';
+      }).join('');
 
-            <!-- Zone droite : Poste Actif -->
-            <div class="active-card ${activeKo ? 'is-ko' : ''}">
-              <div class="active-header">POSTE ACTIF ${state.twoPlayers ? `(JOUEUR ${pIdx + 1})` : ''}</div>
+      const benchHtml = p.bench.slice(0, p.benchSize).map(function(b, i) {
+        if (!b.occupied) {
+          return '<div class="bench-slot empty" onclick="toggleBenchSlot(' + pIdx + ', ' + i + ')">' +
+            '<span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">Emplacement<br>vide</span>' +
+            '<span style="font-size:1.3rem; color:var(--accent); font-weight:900;">+</span></div>';
+        }
+        const bKo = b.dmg >= b.maxHp;
+        const safeBenchName = (b.name || '').replace(/"/g, '&quot;');
+        return '<div class="bench-slot ' + (bKo ? 'is-ko' : '') + '">' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:2px;">' +
+            '<button class="btn btn-sm" style="padding:2px 5px;" onclick="swapWithActive(' + pIdx + ', ' + i + ')" title="Monter en Actif">⇅</button>' +
+            '<input type="text" class="bench-name" placeholder="Banc #' + (i + 1) + '" value="' + safeBenchName + '" onchange="updateName(' + pIdx + ', 'bench', ' + i + ', this.value)">' +
+            '<button class="btn btn-sm" style="padding:2px 5px;" onclick="toggleBenchSlot(' + pIdx + ', ' + i + ')" title="Vider">✕</button>' +
+          '</div>' +
+          '<div style="display:flex; justify-content:center; align-items:center; gap:4px; font-size:0.75rem; color:var(--text-muted);">' +
+            '<input type="number" inputmode="numeric" step="10" class="hp-input" style="width:44px; font-size:0.75rem;" value="' + b.maxHp + '" onchange="updateMaxHp(' + pIdx + ', 'bench', ' + i + ', this.value)" onfocus="this.select()"> PV' +
+          '</div>' +
+          '<div class="bench-dmg-pill">' + (bKo ? '💥 K.O. !' : b.dmg + ' dégâts') + '</div>' +
+          '<div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">' +
+            '<button class="btn-dmg btn-plus" style="padding:5px;" onclick="updateDmg(' + pIdx + ', 'bench', ' + i + ', 10)">+10</button>' +
+            '<button class="btn-dmg btn-minus" style="padding:5px;" onclick="updateDmg(' + pIdx + ', 'bench', ' + i + ', -10)">-10</button>' +
+          '</div>' +
+          '<button class="scan-link" style="padding:4px; font-size:0.7rem;" onclick="openScanner(' + pIdx + ', 'bench', ' + i + ')">Scanner 📷</button>' +
+        '</div>';
+      }).join('');
 
-              <div class="name-box">
-                <input type="text" class="name-input" placeholder="Nom du Pokémon..." value="${p.active.name || ''}" onchange="updateName(${pIdx}, 'active', 0, this.value)">
-                <span style="color:var(--text-muted);">✏️</span>
-              </div>
+      const safeActiveName = (p.active.name || '').replace(/"/g, '&quot;');
 
-              <div class="max-hp-row">
-                <span>🔥 PV Max :</span>
-                <div>
-                  <input type="number" inputmode="numeric" step="10" class="hp-input" value="${p.active.maxHp}" onchange="updateMaxHp(${pIdx}, 'active', 0, this.value)" onfocus="this.select()"> PV
-                </div>
-              </div>
-
-              <div class="scoreboard-box">
-                <div>
-                  <div class="dmg-big">${p.active.dmg}</div>
-                  <span class="rem-label">Dégâts cumulés</span>
-                </div>
-                <div class="rem-big">
-                  ${activeRem}
-                  <span class="rem-label">PV restants</span>
-                </div>
-              </div>
-
-              <div class="dmg-row">
-                <button class="btn-dmg btn-minus" onclick="updateDmg(${pIdx}, 'active', 0, -10)">-10</button>
-                <button class="btn-dmg btn-plus" onclick="updateDmg(${pIdx}, 'active', 0, 10)">+10</button>
-                <button class="btn-dmg btn-plus" onclick="updateDmg(${pIdx}, 'active', 0, 50)">+50</button>
-                <button class="btn-dmg btn-plus" onclick="updateDmg(${pIdx}, 'active', 0, 100)">+100</button>
-                <button class="btn-dmg btn-minus" onclick="updateDmg(${pIdx}, 'active', 0, -50)">-50</button>
-              </div>
-
-              <div class="statuses">${statusesHtml}</div>
-
-              <div class="active-actions">
-                <button class="btn ${activeKo ? 'btn-danger' : ''}" onclick="clearKoCard(${pIdx}, 'active', 0)">${activeKo ? '💥 Valider K.O.' : 'K.O.'}</button>
-                <button class="btn" onclick="openRetreatModal(${pIdx})">Retraite</button>
-              </div>
-
-              <button class="scan-link" onclick="openScanner(${pIdx}, 'active', 0)">Scanner la carte 📷</button>
-            </div>
-          </div>
-
-          <!-- Section Banc -->
-          <div class="bench-section">
-            <div class="bench-header">
-              <span class="bench-title">BANC (${occupiedCount}/${p.benchSize})</span>
-              <button class="btn btn-sm" onclick="toggleBenchSize(${pIdx})">
-                ${p.benchSize === 5 ? '+ Ajouter Stade (Banc à 8)' : 'Réduire Banc à 5'}
-              </button>
-            </div>
-            <div class="bench-grid">${benchHtml}</div>
-          </div>
-
-          <!-- Pied du tapis -->
-          <div class="mat-footer">
-            <button class="btn btn-sm ${p.vstarUsed ? 'btn-danger' : 'btn-gold'}" onclick="toggleVstar(${pIdx})">
-              ${p.vstarUsed ? '✖ VSTAR Utilisé' : '✨ Pouvoir VSTAR Dispo'}
-            </button>
-            <button class="btn btn-sm btn-danger" onclick="resetGame()">Réinitialiser la partie</button>
-          </div>
-        </div>
-      `;
+      return '<div class="playmat ' + (flipped ? 'flipped' : '') + '">' +
+        '<div class="mat-grid">' +
+          '<div class="prize-column">' +
+            '<div class="prize-title">Récompenses<br>(' + p.prizes + ')</div>' +
+            '<div class="prize-stack">' + prizesHtml + '</div>' +
+          '</div>' +
+          '<div class="active-card ' + (activeKo ? 'is-ko' : '') + '">' +
+            '<div class="active-header">POSTE ACTIF ' + (state.twoPlayers ? '(JOUEUR ' + (pIdx + 1) + ')' : '') + '</div>' +
+            '<div class="name-box">' +
+              '<input type="text" class="name-input" placeholder="Nom du Pokémon..." value="' + safeActiveName + '" onchange="updateName(' + pIdx + ', 'active', 0, this.value)">' +
+              '<span style="color:var(--text-muted);">✏️</span>' +
+            '</div>' +
+            '<div class="max-hp-row">' +
+              '<span>🔥 PV Max :</span>' +
+              '<div><input type="number" inputmode="numeric" step="10" class="hp-input" value="' + p.active.maxHp + '" onchange="updateMaxHp(' + pIdx + ', 'active', 0, this.value)" onfocus="this.select()"> PV</div>' +
+            '</div>' +
+            '<div class="scoreboard-box">' +
+              '<div><div class="dmg-big">' + p.active.dmg + '</div><span class="rem-label">Dégâts cumulés</span></div>' +
+              '<div class="rem-big">' + activeRem + '<span class="rem-label">PV restants</span></div>' +
+            '</div>' +
+            '<div class="dmg-row">' +
+              '<button class="btn-dmg btn-minus" onclick="updateDmg(' + pIdx + ', 'active', 0, -10)">-10</button>' +
+              '<button class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 10)">+10</button>' +
+              '<button class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 50)">+50</button>' +
+              '<button class="btn-dmg btn-plus" onclick="updateDmg(' + pIdx + ', 'active', 0, 100)">+100</button>' +
+              '<button class="btn-dmg btn-minus" onclick="updateDmg(' + pIdx + ', 'active', 0, -50)">-50</button>' +
+            '</div>' +
+            '<div class="statuses">' + statusesHtml + '</div>' +
+            '<div class="active-actions">' +
+              '<button class="btn ' + (activeKo ? 'btn-danger' : '') + '" onclick="clearKoCard(' + pIdx + ', 'active', 0)">' + (activeKo ? '💥 Valider K.O.' : 'K.O.') + '</button>' +
+              '<button class="btn" onclick="openRetreatModal(' + pIdx + ')">Retraite</button>' +
+            '</div>' +
+            '<button class="scan-link" onclick="openScanner(' + pIdx + ', 'active', 0)">Scanner la carte 📷</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bench-section">' +
+          '<div class="bench-header">' +
+            '<span class="bench-title">BANC (' + occupiedCount + '/' + p.benchSize + ')</span>' +
+            '<button class="btn btn-sm" onclick="toggleBenchSize(' + pIdx + ')">' + (p.benchSize === 5 ? '+ Ajouter Stade (Banc à 8)' : 'Réduire Banc à 5') + '</button>' +
+          '</div>' +
+          '<div class="bench-grid">' + benchHtml + '</div>' +
+        '</div>' +
+        '<div class="mat-footer">' +
+          '<button class="btn btn-sm ' + (p.vstarUsed ? 'btn-danger' : 'btn-gold') + '" onclick="toggleVstar(' + pIdx + ')">' + (p.vstarUsed ? '✖ VSTAR Utilisé' : '✨ Pouvoir VSTAR Dispo') + '</button>' +
+          '<button class="btn btn-sm btn-danger" onclick="resetGame()">Réinitialiser la partie</button>' +
+        '</div>' +
+      '</div>';
     }
 
     function render() {
-      document.getElementById('btn-1p').classList.toggle('active', !state.twoPlayers);
-      document.getElementById('btn-2p').classList.toggle('active', state.twoPlayers);
+      const btn1p = document.getElementById('btn-1p');
+      const btn2p = document.getElementById('btn-2p');
+      if (btn1p) btn1p.classList.toggle('active', !state.twoPlayers);
+      if (btn2p) btn2p.classList.toggle('active', state.twoPlayers);
 
       const gameOver = checkGameOver();
       const goOverlay = document.getElementById('gameover-overlay');
-      if (gameOver) {
-        document.getElementById('gameover-reason').textContent = gameOver.reason;
-        goOverlay.style.display = 'flex';
-      } else {
-        goOverlay.style.display = 'none';
+      if (goOverlay) {
+        if (gameOver) {
+          document.getElementById('gameover-reason').textContent = gameOver.reason;
+          goOverlay.style.display = 'flex';
+        } else {
+          goOverlay.style.display = 'none';
+        }
       }
 
       const container = document.getElementById('game-container');
@@ -937,11 +939,15 @@
       updateTimerUI();
     }
 
-    render();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', render);
+    } else {
+      render();
+    }
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').catch(function() {});
       });
     }
   </script>

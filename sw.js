@@ -1,9 +1,8 @@
-const CACHE_NAME = 'ptcg-gold-playmat-v1';
+const CACHE_NAME = 'ptcg-gold-playmat-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './manifest.json',
-  'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+  './manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -23,7 +22,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.url.includes('api.tcgdex.net')) {
+  if (event.request.url.includes('api.tcgdex.net') || event.request.url.includes('tesseract')) {
     return;
   }
 
